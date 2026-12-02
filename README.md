@@ -71,6 +71,7 @@ No botão da sua foto, no canto direito da barra, ficam os **Ajustes do app**: a
 ## Como é feito (pra quem quer mexer)
 
 - `fonte/main.swift`: a janela, a barra de cima, os menus, uma página por aba e o pré-carregamento.
+- `fonte/Regras.swift`: o que não depende de janela: endereços, abas, ajustes salvos e onde cada link abre. Os testes ficam em `testes/` e rodam com `./testar.sh` (macOS ou Linux, só precisa do Swift).
 - `web/estilo.css`: o visual que vai por cima do YouTube.
 - `web/tela.js`: as regras dentro da página (sem Shorts, modo teatro, modo cinema, troca de tema).
 - `montar.sh`: compila pra Intel e Apple Silicon e instala. Com `--pacote`, gera o `.zip` em `dist/`.
