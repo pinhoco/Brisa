@@ -84,7 +84,7 @@
 
   // navegação interna do YouTube (sem recarregar a página)
   window.addEventListener('yt-navigate-start', (ev) => {
-    const url = ev.detail && (ev.detail.url || (ev.detail.endpoint && ev.detail.endpoint.commandMetadata && ev.detail.endpoint.commandMetadata.webCommandMetadata.url));
+    const url = ev.detail?.url || ev.detail?.endpoint?.commandMetadata?.webCommandMetadata?.url;
     const d = url && destino(url);
     if (d) { location.replace(d); }
   });
