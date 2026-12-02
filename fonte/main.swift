@@ -140,10 +140,10 @@ final class Janela: NSWindowController, NSMenuDelegate, NSToolbarDelegate, WKNav
     w.toolbarStyle = .unified
 
     w.minSize = NSSize(width: 820, height: 560)
-    // a página ocupa tudo; a alça fica por cima, no topo: o vazio da barra de vidro deixa o clique
-    // passar pra página, então sem ela não dá pra arrastar a janela (nem com a barra, nem no modo cinema)
     w.tabbingMode = .disallowed
     super.init(window: w)
+    // a página ocupa tudo; a alça fica por cima, no topo: o vazio da barra de vidro deixa o clique
+    // passar pra página, então sem ela não dá pra arrastar a janela (nem com a barra, nem no modo cinema)
     fundo.addSubview(alca)
     w.contentView = fundo
     w.delegate = self

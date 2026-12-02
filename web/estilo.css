@@ -1,4 +1,4 @@
-/* Tela: o YouTube com cara de Apple TV.
+/* Brisa: o YouTube com cara de Apple TV.
    Entra por cima do youtube.com dentro do app. A barra de cima é nativa (Swift),
    então o cabeçalho e o menu lateral do YouTube somem e a página ganha o espaço todo. */
 
@@ -541,7 +541,7 @@ html[tela-cinema] #movie_player {
   width: 100% !important; height: 100% !important; max-height: none !important;
   border-radius: 0 !important;
 }
-/* os controles do YouTube saem; ficam os do Tela */
+/* os controles do YouTube saem; ficam os do Brisa */
 html[tela-cinema] #movie_player .ytp-chrome-bottom,
 html[tela-cinema] #movie_player .ytp-chrome-top,
 html[tela-cinema] #movie_player .ytp-gradient-bottom,
@@ -619,7 +619,7 @@ html[tela-cinema][tela-cinema-controles] #tela-cinema {
 
 
 /* ---------- leveza ----------
-   O fundo que o próprio YouTube acende atrás do cartão no hover briga com o "levantar" do Tela. */
+   O fundo que o próprio YouTube acende atrás do cartão no hover briga com o "levantar" do Brisa. */
 /* venha pelo atributo antigo ou pela classe nova, o cartão nunca ganha fundo nem contorno */
 ytd-rich-item-renderer, ytd-rich-item-renderer[rich-grid-hover-highlight], .ytdRichItemRendererRichGridHoverHighlight {
   background: none !important; background-color: transparent !important;

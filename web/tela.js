@@ -1,5 +1,6 @@
-// Tela: regras que rodam dentro do youtube.com no app.
-// O Swift põe antes deste arquivo a linha `const TELA_CSS = "...";` com o estilo.css.
+// Regras do Brisa que rodam dentro do youtube.com.
+// O Swift põe antes deste arquivo três constantes: TELA_CSS (o estilo.css), TELA_CLARO e TELA_SEM_REC.
+// O prefixo "tela" nos nomes (atributos, funções, localStorage) vem do nome antigo do projeto.
 (() => {
   if (window.__tela) return;
   window.__tela = true;
@@ -12,7 +13,7 @@
     let u;
     try { u = new URL(url, location.href); } catch (e) { return null; }
     if (!/(^|\.)youtube\.com$/.test(u.hostname)) return null;
-    // a página inicial do YouTube é a aba Indicações: não redireciona mais
+    // a página inicial do YouTube (/) fica como está: é a aba Indicações
     const m = u.pathname.match(/^\/shorts\/([\w-]{6,})/);
     if (m) return '/watch?v=' + m[1];
     if (u.pathname === '/feed/shorts') return INICIO;
@@ -21,7 +22,7 @@
   const agora = destino(location.href);
   if (agora) { location.replace(agora); return; }
 
-  // tema escuro sempre e modo teatro ligado (player em cima, duas colunas embaixo)
+  // modo teatro ligado (player em cima, duas colunas embaixo)
   document.cookie = 'wide=1; domain=.youtube.com; path=/; max-age=31536000; secure';
   // tema: escuro por padrão; o botão de sol/lua da barra nativa troca (o Swift põe TELA_CLARO antes deste arquivo)
   const html = document.documentElement;
@@ -68,7 +69,7 @@
   porEstilo();
   document.addEventListener('DOMContentLoaded', porEstilo);
 
-  // cliques em link de Shorts ou no logo: desvia antes do YouTube navegar
+  // cliques em link de Shorts: desvia antes do YouTube navegar
   document.addEventListener('click', (ev) => {
     const a = ev.target.closest && ev.target.closest('a[href]');
     if (!a) return;
@@ -344,9 +345,7 @@
 
   // brilho colorido no hover: o YouTube escreve no cartão uma cor tirada da capa (pra pintar o fundo,
   // que o estilo anula). Aqui a cor vai pra --tela-brilho, e a sombra da capa usa ela.
-  // O filtro de atributo faz o olheiro só acordar quando um cartão entra ou sai do hover.
-  // o YouTube escreve a cor no cartão um instante depois do mouse entrar (por atributo ou classe,
-  // conforme a versão), então lê quando o mouse entra no cartão, sem olheiro na página toda
+  // A cor chega um instante depois do mouse entrar, então lê na entrada e tenta de novo algumas vezes.
   function lerBrilho(el) {
     const c = (el.style.backgroundColor || '').match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/);
     if (c) el.style.setProperty('--tela-brilho', c[1] + ',' + c[2] + ',' + c[3]);
