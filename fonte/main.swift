@@ -86,7 +86,9 @@ final class Janela: NSWindowController, NSMenuDelegate, NSToolbarDelegate, WKNav
   var abaAtual = ABA_INICIAL
   let conteudo = WKUserContentController()
   let fundo = NSView()
-  var olhos: [NSKeyValueObservation] = []
+  var olhos: [ObjectIdentifier: [NSKeyValueObservation]] = [:]
+  // páginas de trás que o sistema fechou pra liberar memória: recarregam quando voltarem à vista
+  var caidas = Set<ObjectIdentifier>()
   var filaPre: [String] = []
   weak var carregandoPre: WKWebView?
   var comecouPre = false
@@ -195,7 +197,7 @@ final class Janela: NSWindowController, NSMenuDelegate, NSToolbarDelegate, WKNav
     v.alphaValue = 0
     // página nova entra por baixo de todas: transparente, ela ainda recebe clique e rolagem se ficar na frente
     fundo.addSubview(v, positioned: .below, relativeTo: nil)
-    olhos += [
+    olhos[ObjectIdentifier(v)] = [
       v.observe(\.url, options: [.new]) { [weak self, weak v] _, _ in
         guard let self = self, let v = v, v === self.web else { return }
         self.marcarSecao()
@@ -252,11 +254,17 @@ final class Janela: NSWindowController, NSMenuDelegate, NSToolbarDelegate, WKNav
     UserDefaults.standard.set(modo, forKey: "preCarregar")
     // libera a memória das abas que saíram da lista (menos a que está à vista)
     let manter = Set(abasParaPreCarregar + [abaAtual, ABA_INICIAL])
-    for (c, v) in paginas where !manter.contains(c) { v.removeFromSuperview(); paginas[c] = nil }
+    for (c, v) in paginas where !manter.contains(c) { descartarPagina(c, v) }
     comecarPreCarregamento()
   }
+  func descartarPagina(_ caminho: String, _ v: WKWebView) {
+    v.removeFromSuperview()
+    olhos[ObjectIdentifier(v)] = nil
+    caidas.remove(ObjectIdentifier(v))
+    paginas[caminho] = nil
+  }
   func atualizarAbasPorTras() {
-    for (c, v) in paginas where v !== web && caminhoDe(v) == c && !v.isLoading { v.reload() }
+    for (c, v) in paginas where v !== web && caminhoDe(v) == c && !v.isLoading && !caidas.contains(ObjectIdentifier(v)) { v.reload() }
   }
   func caminhoDe(_ v: WKWebView) -> String? {
     guard let u = v.url else { return nil }
@@ -415,7 +423,7 @@ final class Janela: NSWindowController, NSMenuDelegate, NSToolbarDelegate, WKNav
       i.target = self; i.representedObject = modo; i.state = modoPre == modo ? .on : .off
       return i
     }
-    let nota = NSMenuItem(title: "Cada aba carregada usa uns 200 a 400 MB de memória", action: nil, keyEquivalent: "")
+    let nota = NSMenuItem(title: "Cada aba carregada usa uns 400 a 650 MB de memória", action: nil, keyEquivalent: "")
     nota.isEnabled = false
     sub("Pré-carregar abas", "bolt.horizontal", itensPre + [.separator(), nota])
   }
@@ -456,10 +464,12 @@ final class Janela: NSWindowController, NSMenuDelegate, NSToolbarDelegate, WKNav
       }
       if url.hasPrefix("//") { url = "https:" + url }
       guard url != self.fotoContaURL, let u = URL(string: url) else { return }
-      self.fotoContaURL = url
-      URLSession.shared.dataTask(with: u) { d, _, _ in
-        guard let d = d, let img = NSImage(data: d) else { return }
+      // a URL só fica marcada depois que a foto chega: se o download falhar, a próxima página tenta de novo
+      URLSession.shared.dataTask(with: u) { [weak self] d, resp, _ in
+        guard let d = d, (resp as? HTTPURLResponse)?.statusCode == 200, let img = NSImage(data: d) else { return }
         DispatchQueue.main.async {
+          guard let self = self else { return }
+          self.fotoContaURL = url
           self.botaoConta?.image = Janela.redonda(img)
           UserDefaults.standard.set(d, forKey: "fotoConta")
         }
@@ -471,8 +481,11 @@ final class Janela: NSWindowController, NSMenuDelegate, NSToolbarDelegate, WKNav
   @objc func alternarCinema() { cinema ? sairCinema() : entrarCinema() }
   func entrarCinema() {
     guard web.url?.path == "/watch", let w = window else { return }
-    web.evaluateJavaScript("window.telaCinema ? window.telaCinema(true) : false") { [weak self] r, _ in
+    let pagina = web
+    pagina.evaluateJavaScript("window.telaCinema ? window.telaCinema(true) : false") { [weak self] r, _ in
       guard let self = self, (r as? Bool) == true else { return }
+      // trocou de aba enquanto a página respondia: desfaz lá e não esconde a barra
+      guard pagina === self.web else { pagina.evaluateJavaScript("window.telaCinema && window.telaCinema(false)"); return }
       self.cinema = true
       w.toolbar?.isVisible = false
       self.posicionarAlca()
@@ -567,6 +580,7 @@ final class Janela: NSWindowController, NSMenuDelegate, NSToolbarDelegate, WKNav
     if caminho == abaAtual { voltarAoInicioDaAba(web, caminho); return }
     pausarVideos(web)
     let v = paginas[caminho] ?? criarPagina(caminho)
+    if caidas.remove(ObjectIdentifier(v)) != nil { v.reload() }
     abaAtual = caminho
     web = v
     mostrar(v)
@@ -576,7 +590,7 @@ final class Janela: NSWindowController, NSMenuDelegate, NSToolbarDelegate, WKNav
     window?.makeFirstResponder(v)
   }
   func voltarAoInicioDaAba(_ v: WKWebView, _ caminho: String) {
-    guard let host = v.url?.host, host.hasSuffix("youtube.com") else {
+    guard let host = v.url?.host?.lowercased(), host == "youtube.com" || host.hasSuffix(".youtube.com") else {
       v.load(URLRequest(url: URL(string: SITE + caminho)!)); return
     }
     v.callAsyncJavaScript("return window.telaNavegar ? await window.telaNavegar(c) : false",
@@ -606,6 +620,7 @@ final class Janela: NSWindowController, NSMenuDelegate, NSToolbarDelegate, WKNav
     var ocultas = abasOcultas
     if let i = ocultas.firstIndex(of: caminho) { ocultas.remove(at: i) } else { ocultas.append(caminho) }
     UserDefaults.standard.set(ocultas, forKey: "abasOcultas")
+    if ocultas.contains(abaAtual) { navegarAba(ABA_INICIAL) }
     montarAbas()
     if comecouPre { comecarPreCarregamento() }
   }
@@ -696,8 +711,9 @@ final class Janela: NSWindowController, NSMenuDelegate, NSToolbarDelegate, WKNav
     // Shorts abre como vídeo normal
     if hostDeDentro(u.host), u.path.hasPrefix("/shorts/") {
       let id = u.path.dropFirst("/shorts/".count).split(separator: "/").first.map(String.init) ?? ""
+      let valido = !id.isEmpty && id.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-" || $0 == "_") }
       decisionHandler(.cancel)
-      w.load(URLRequest(url: URL(string: SITE + (id.isEmpty ? ABA_INICIAL : "/watch?v=" + id))!))
+      w.load(URLRequest(url: URL(string: SITE + (valido ? "/watch?v=" + id : ABA_INICIAL))!))
       return
     }
     if !hostDeDentro(u.host), u.scheme == "http" || u.scheme == "https" {
@@ -714,7 +730,11 @@ final class Janela: NSWindowController, NSMenuDelegate, NSToolbarDelegate, WKNav
     return nil
   }
 
-  func webViewWebContentProcessDidTerminate(_ w: WKWebView) { w.reload() }
+  // o macOS encerra o processo das páginas de trás quando falta memória (com o pré-carregamento ligado,
+  // cada aba pesa centenas de MB). Recarregar todas na hora traria a falta de memória de volta.
+  func webViewWebContentProcessDidTerminate(_ w: WKWebView) {
+    if w === web { w.reload() } else { caidas.insert(ObjectIdentifier(w)) }
+  }
 
   // ---------- modo de teste: só liga com YT_DEPURAR=<pasta> no ambiente ----------
   // <pasta>/comando.js é rodado na página e a resposta vai pra resultado.txt;
