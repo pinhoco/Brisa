@@ -29,6 +29,13 @@ func hostDeDentro(_ host: String?) -> Bool {
   return dentro.contains { h == $0 || h.hasSuffix("." + $0) }
 }
 
+// o endereço vem de link de página (descrição, comentário), então só passa o que é da web:
+// file:, esquema de outro app e afins abririam arquivo ou app do Mac sem perguntar nada
+func abrirNoNavegador(_ u: URL) {
+  guard let s = u.scheme?.lowercased(), ["http", "https", "mailto"].contains(s) else { return }
+  NSWorkspace.shared.open(u)
+}
+
 func recurso(_ nome: String, _ ext: String) -> String {
   guard let u = Bundle.main.url(forResource: nome, withExtension: ext),
         let s = try? String(contentsOf: u, encoding: .utf8) else { return "" }
@@ -684,7 +691,7 @@ final class Janela: NSWindowController, NSMenuDelegate, NSToolbarDelegate, WKNav
     if hostDeDentro(u.host), u.path == "/redirect",
        let q = URLComponents(url: u, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "q" })?.value,
        let fora = URL(string: q) {
-      NSWorkspace.shared.open(fora); decisionHandler(.cancel); return
+      abrirNoNavegador(fora); decisionHandler(.cancel); return
     }
     // Shorts abre como vídeo normal
     if hostDeDentro(u.host), u.path.hasPrefix("/shorts/") {
@@ -694,7 +701,7 @@ final class Janela: NSWindowController, NSMenuDelegate, NSToolbarDelegate, WKNav
       return
     }
     if !hostDeDentro(u.host), u.scheme == "http" || u.scheme == "https" {
-      NSWorkspace.shared.open(u); decisionHandler(.cancel); return
+      abrirNoNavegador(u); decisionHandler(.cancel); return
     }
     decisionHandler(.allow)
   }
@@ -702,7 +709,7 @@ final class Janela: NSWindowController, NSMenuDelegate, NSToolbarDelegate, WKNav
   // janelas novas (target=_blank): YouTube e Google ficam aqui, o resto vai pro navegador
   func webView(_ w: WKWebView, createWebViewWith c: WKWebViewConfiguration, for acao: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
     if let u = acao.request.url {
-      if hostDeDentro(u.host) { w.load(URLRequest(url: u)) } else { NSWorkspace.shared.open(u) }
+      if hostDeDentro(u.host) { w.load(URLRequest(url: u)) } else { abrirNoNavegador(u) }
     }
     return nil
   }
