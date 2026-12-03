@@ -62,6 +62,53 @@ cd Brisa
 
 O app é montado, instalado em `/Applications` e aberto. App montado no próprio Mac não passa pelo aviso do macOS.
 
+### No Linux
+
+O Brisa também tem versão nativa pra Linux (Qt 6 + Qt WebEngine), funcionando em Wayland e X11, com barra translúcida, atalhos nativos e integração com teclas de mídia do sistema (MPRIS).
+
+#### Dependências
+
+- **Arch Linux / Omarchy:**
+  ```bash
+  sudo pacman -S --needed base-devel cmake ninja qt6-base qt6-declarative qt6-wayland qt6-svg qt6-webchannel qt6-webengine
+  ```
+- **Ubuntu / Debian:**
+  ```bash
+  sudo apt update && sudo apt install -y build-essential cmake ninja-build pkg-config qt6-base-dev qt6-declarative-dev qt6-webengine-dev qt6-webchannel-dev qt6-svg-dev qml6-module-qtquick-controls qml6-module-qtquick-layouts qml6-module-qtquick-window qml6-module-qtwebengine qml6-module-qtwebchannel libqt6svg6 qt6-wayland
+  ```
+  *(No Ubuntu 24.10+ e Debian 13+ com Qt 6.5+, acrescente também `qml6-module-qtquick-effects` pra ativar o desfoque de vidro ao vivo na barra.)*
+- **Fedora:**
+  ```bash
+  sudo dnf install -y gcc-c++ cmake ninja-build qt6-qtbase-devel qt6-qtdeclarative-devel qt6-qtwebengine-devel qt6-qtwebchannel-devel qt6-qtsvg-devel qt6-qtwayland
+  ```
+- **openSUSE:**
+  ```bash
+  sudo zypper install -y gcc-c++ cmake ninja qt6-base-devel qt6-declarative-devel qt6-webengine-devel qt6-webchannel-devel qt6-svg-devel qt6-wayland
+  ```
+
+No Arch/Omarchy e no Flatpak os codecs de vídeo (H.264, AAC, VP9, AV1 e Opus) já vêm completos. Nas demais distribuições, VP9, AV1 e Opus vêm por padrão e cobrem vídeos do YouTube e o YouTube Music; pra transmissões ao vivo só em H.264, use o Flatpak ou os codecs extras da sua distro (como RPM Fusion no Fedora).
+
+#### Montar e instalar no Linux
+
+```bash
+git clone https://github.com/pinhoco/Brisa.git
+cd Brisa
+./linux/montar.sh
+```
+
+O script compila, roda os testes e instala o app em `~/.local` (binário, atalho no menu de aplicativos, ícone e metadados). Também aceita:
+
+- `./linux/montar.sh --somente-compilar`: compila em `linux/build/` sem instalar.
+- `./linux/montar.sh --testar`: compila, roda os testes unitários (`ctest`) e o `qmllint`.
+- `./linux/montar.sh --sistema`: instala pra todos os usuários em `/usr/local` (ou `$PREFIX`).
+- `./linux/montar.sh --desinstalar`: remove os arquivos instalados sem apagar seus dados nem sua conta.
+
+Pra empacotar no Arch/Omarchy há um `PKGBUILD` de referência em `linux/empacotar/PKGBUILD`, e pra Flatpak há o manifesto `linux/empacotar/app.brisa.Brisa.yml` (baseado em `org.kde.Platform//6.8` + `io.qt.qtwebengine.BaseApp//6.8`):
+
+```bash
+flatpak-builder --user --install --force-clean linux/build/flatpak linux/empacotar/app.brisa.Brisa.yml
+```
+
 ## Atalhos
 
 | Atalho | O que faz |
@@ -76,6 +123,8 @@ O app é montado, instalado em `/Applications` e aberto. App montado no próprio
 
 No modo cinema: espaço pausa, ← e → pulam 10 segundos, Esc sai e clique duplo põe em tela cheia.
 
+No Linux, use `Ctrl` no lugar de `⌘` (`Ctrl+1` a `Ctrl+7`, `Ctrl+F` ou `Ctrl+L`, `Ctrl+[` e `Ctrl+]` ou `Alt+←` e `Alt+→`, `Ctrl+R` ou `F5`, `Ctrl+Shift+C`, `Ctrl++`/`Ctrl+−`/`Ctrl+0` e `Ctrl+Q` pra sair) e `F11` pra tela cheia.
+
 ## Ajustes
 
 No botão da sua foto, no canto direito da barra, ficam os **Ajustes do app**: abas na barra, tema, idioma, recomendações ao lado dos comentários, tamanho da interface e pré-carregamento das abas.
@@ -88,10 +137,11 @@ No botão da sua foto, no canto direito da barra, ficam os **Ajustes do app**: a
 - `web/tela.js`: as regras dentro da página (sem Shorts, modo teatro, modo cinema, troca de tema).
 - `montar.sh`: compila pra Intel e Apple Silicon e instala. Com `--pacote`, gera o `.zip` em `dist/`.
 - `homebrew.sh`: depois de publicar uma versão, atualiza a receita do Homebrew (repositório `homebrew-brisa`).
+- `linux/`: versão nativa pra Linux em C++20 e Qt 6 Quick (`fonte/`, `qml/`, `icones/`, `dados/`, `empacotar/`, `testes/` e `montar.sh`). Compartilha `web/estilo.css`, `web/tela.js` e `icone.svg` direto, sem duplicar nada.
 
 O YouTube muda o site de tempos em tempos. Quando algo quebrar, quase sempre o conserto é no `estilo.css` ou no `tela.js`.
 
-Pra testar sem mexer na tela, abra o app com `open --env YT_DEPURAR=<pasta> /Applications/Brisa.app`. Nessa pasta, um `comando.js` roda na página e a resposta vai pra `resultado.txt`, um arquivo vazio `foto` vira `foto.png` da página, e `ir.txt` abre o endereço escrito nele.
+Pra testar sem mexer na tela, abra o app com `open --env YT_DEPURAR=<pasta> /Applications/Brisa.app`. Nessa pasta, um `comando.js` roda na página e a resposta vai pra `resultado.txt`, um arquivo vazio `foto` vira `foto.png` da página, e `ir.txt` abre o endereço escrito nele. No Linux funciona igual: rode `YT_DEPURAR=<pasta> brisa`.
 
 ## Licença
 
@@ -101,4 +151,4 @@ Pra testar sem mexer na tela, abra o app com `open --env YT_DEPURAR=<pasta> /App
 
 ### In English
 
-Brisa (Portuguese for "breeze") is a calm, minimal, native macOS app for watching YouTube, with a YouTube Music tab. A feed that's truly yours, focused on the channels you subscribed to: it opens on your Subscriptions feed, hides Shorts, gives videos a clean edge-to-edge player and uses the system's Liquid Glass toolbar on macOS 26. Available in English, Portuguese and Spanish: it follows your Mac's language, and you can pick another one in the app settings (YouTube's own buttons switch too). Your Google login stays on your Mac; the app collects nothing. Requires macOS 13 or later (Apple Silicon and Intel). Install it with Homebrew (`brew tap pinhoco/brisa`, `brew trust --cask pinhoco/brisa/brisa`, `brew install --cask brisa`), download the zip from Releases, or build it with `./montar.sh`. Not affiliated with YouTube or Google. MIT license.
+Brisa (Portuguese for "breeze") is a calm, minimal, native macOS and Linux app for watching YouTube, with a YouTube Music tab. A feed that's truly yours, focused on the channels you subscribed to: it opens on your Subscriptions feed, hides Shorts, gives videos a clean edge-to-edge player and uses the system's Liquid Glass toolbar on macOS 26 (and a translucent floating glass toolbar on Linux with Qt 6 Quick and Qt WebEngine). Available in English, Portuguese and Spanish: it follows your system language, and you can pick another one in the app settings (YouTube's own buttons switch too). Your Google login stays on your computer; the app collects nothing. On macOS, requires macOS 13 or later (Apple Silicon and Intel): install it with Homebrew (`brew tap pinhoco/brisa`, `brew trust --cask pinhoco/brisa/brisa`, `brew install --cask brisa`), download the zip from Releases, or build it with `./montar.sh`. On Linux (Wayland and X11), build and install with `./linux/montar.sh`, or package with `linux/empacotar/PKGBUILD` (Arch/Omarchy) or `linux/empacotar/app.brisa.Brisa.yml` (Flatpak). Not affiliated with YouTube or Google. MIT license.

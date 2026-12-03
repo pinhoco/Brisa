@@ -1,0 +1,149 @@
+name: Linux
+
+on:
+  push:
+    paths:
+      - 'linux/**'
+      - 'web/**'
+      - 'icone.svg'
+      - 'Info.plist'
+      - '.github/workflows/linux.yml'
+  pull_request:
+    paths:
+      - 'linux/**'
+      - 'web/**'
+      - 'icone.svg'
+      - 'Info.plist'
+      - '.github/workflows/linux.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ubuntu-qt64:
+    name: Ubuntu 24.04 (Qt 6.4 baseline)
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Qt 6 and validation tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential \
+            cmake \
+            ninja-build \
+            pkg-config \
+            qt6-base-dev \
+            qt6-declarative-dev \
+            qt6-webengine-dev \
+            qt6-webchannel-dev \
+            qt6-svg-dev \
+            qml6-module-qtquick-controls \
+            qml6-module-qtquick-layouts \
+            qml6-module-qtquick-window \
+            qml6-module-qtwebengine \
+            qml6-module-qtwebchannel \
+            libqt6svg6 \
+            qt6-wayland \
+            desktop-file-utils \
+            appstream
+
+      - name: Configure and build
+        run: |
+          cmake -S linux -B linux/build -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_INSTALL_PREFIX=/usr \
+            -DBRISA_WERROR=ON
+          cmake --build linux/build --parallel
+
+      - name: Run unit tests
+        run: ctest --test-dir linux/build --output-on-failure
+
+      - name: Verify staged install layout
+        run: |
+          DESTDIR="$PWD/linux/dist/stage" cmake --install linux/build
+          test -x linux/dist/stage/usr/bin/brisa
+          test -f linux/dist/stage/usr/share/applications/app.brisa.Brisa.desktop
+          test -f linux/dist/stage/usr/share/icons/hicolor/scalable/apps/app.brisa.Brisa.svg
+          test -f linux/dist/stage/usr/share/metainfo/app.brisa.Brisa.metainfo.xml
+
+      - name: Validate scripts and Freedesktop metadata
+        run: |
+          bash -n linux/montar.sh
+          bash -n linux/empacotar/PKGBUILD
+          desktop-file-validate linux/dados/app.brisa.Brisa.desktop
+          appstreamcli validate --no-net linux/dados/app.brisa.Brisa.metainfo.xml
+
+      - name: Verify macOS files are intact and version matches
+        run: |
+          for arq in fonte/main.swift fonte/Textos.swift web/estilo.css web/tela.js Info.plist montar.sh homebrew.sh icone.svg; do
+            test -s "$arq"
+          done
+          python3 - <<'PY'
+          import plistlib
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+
+          with open("Info.plist", "rb") as f:
+              versao = plistlib.load(f)["CFBundleShortVersionString"]
+
+          pkgbuild = Path("linux/empacotar/PKGBUILD").read_text(encoding="utf-8")
+          assert f"pkgver={versao}" in pkgbuild, f"PKGBUILD pkgver does not match Info.plist ({versao})"
+
+          tree = ET.parse("linux/dados/app.brisa.Brisa.metainfo.xml")
+          releases = [el.attrib.get("version") for el in tree.findall("./releases/release")]
+          assert versao in releases, f"metainfo.xml releases {releases} missing {versao}"
+          print(f"Verified macOS files intact and version {versao} consistent.")
+          PY
+
+  arch-qt6-latest:
+    name: Arch Linux (latest Qt 6 + qmllint)
+    runs-on: ubuntu-24.04
+    container:
+      image: archlinux:latest
+    steps:
+      - name: Install Qt 6 toolchain and validators
+        run: |
+          pacman -Syu --noconfirm --needed \
+            base-devel \
+            cmake \
+            ninja \
+            git \
+            qt6-base \
+            qt6-declarative \
+            qt6-wayland \
+            qt6-svg \
+            qt6-webchannel \
+            qt6-webengine \
+            desktop-file-utils \
+            appstream
+
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configure and build
+        run: |
+          cmake -S linux -B linux/build -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_INSTALL_PREFIX=/usr \
+            -DBRISA_WERROR=ON
+          cmake --build linux/build --parallel
+
+      - name: Run unit tests
+        run: ctest --test-dir linux/build --output-on-failure
+
+      - name: Run qmllint
+        run: |
+          /usr/lib/qt6/bin/qmllint \
+            --unqualified disable \
+            -I /usr/lib/qt6/qml \
+            -I linux/qml \
+            linux/qml/*.qml
+
+      - name: Validate Freedesktop metadata
+        run: |
+          desktop-file-validate linux/dados/app.brisa.Brisa.desktop
+          appstreamcli validate --no-net linux/dados/app.brisa.Brisa.metainfo.xml

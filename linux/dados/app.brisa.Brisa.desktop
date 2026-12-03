@@ -1,0 +1,18 @@
+[Desktop Entry]
+Type=Application
+Name=Brisa
+GenericName=YouTube Client
+GenericName[pt]=Cliente de YouTube
+GenericName[es]=Cliente de YouTube
+Comment=A calm way to watch YouTube, focused on your subscriptions
+Comment[pt]=Um jeito calmo de assistir YouTube, focado nas suas inscrições
+Comment[es]=Una forma tranquila de ver YouTube, enfocada en tus suscripciones
+Exec=brisa %u
+Icon=app.brisa.Brisa
+Terminal=false
+Categories=AudioVideo;Video;Network;
+StartupWMClass=app.brisa.Brisa
+StartupNotify=true
+Keywords=youtube;music;video;subscriptions;
+Keywords[pt]=youtube;musica;video;inscricoes;
+Keywords[es]=youtube;musica;video;suscripciones;
