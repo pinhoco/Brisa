@@ -298,6 +298,37 @@ QString limparUserAgent(const QString &uaOriginal) {
     return limpo.simplified();
 }
 
+QString scriptChromeApp() {
+    // O renderer do Chrome expõe window.chrome.app em toda página, mas o QtWebEngine
+    // deixa window.chrome como {}. Sem window.chrome.app, o accounts.google.com recusa
+    // o login com /v3/signin/rejected (rrk=46: "Esse navegador ou app pode não ser seguro").
+    // Define exatamente o objeto padrão do Chrome para páginas que não são apps instalados,
+    // preservando qualquer window.chrome.app já existente.
+    return QStringLiteral(R"JS((() => {
+  const chrome = window.chrome || (window.chrome = {});
+  if (chrome.app)
+    return;
+  chrome.app = {
+    isInstalled: false,
+    InstallState: {
+      DISABLED: 'disabled',
+      INSTALLED: 'installed',
+      NOT_INSTALLED: 'not_installed'
+    },
+    RunningState: {
+      CANNOT_RUN: 'cannot_run',
+      READY_TO_RUN: 'ready_to_run',
+      RUNNING: 'running'
+    },
+    getDetails() { return null; },
+    getIsInstalled() { return false; },
+    installState(callback) { if (callback) callback('not_installed'); },
+    runningState() { return 'cannot_run'; }
+  };
+})();
+)JS");
+}
+
 bool ehAmbienteTiling(const QString &xdgCurrentDesktop,
                       const QString &hyprlandSig,
                       const QString &swaySock,

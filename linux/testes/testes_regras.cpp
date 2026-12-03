@@ -283,6 +283,18 @@ private slots:
         QVERIFY(!regras::ehAmbienteTiling(QStringLiteral("XFCE"), {}, {}, {}));
     }
 
+    void scriptChromeAppParaLoginGoogle() {
+        const QString js = regras::scriptChromeApp();
+        QVERIFY(js.contains(QStringLiteral("window.chrome")));
+        QVERIFY(js.contains(QStringLiteral("chrome.app")));
+        QVERIFY(js.contains(QStringLiteral("isInstalled: false")));
+        QVERIFY(js.contains(QStringLiteral("NOT_INSTALLED")));
+        QVERIFY(js.contains(QStringLiteral("getDetails")));
+        QVERIFY(js.contains(QStringLiteral("runningState")));
+        // Não sobrescreve se o engine já fornecer chrome.app
+        QVERIFY(js.contains(QStringLiteral("if (chrome.app)")));
+    }
+
     void textosParidadeCompleta() {
         // Todas as 68 chaves de fonte/Textos.swift + chaves adaptadas para Linux
         const QStringList chavesObrigatorias = {

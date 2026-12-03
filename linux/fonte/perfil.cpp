@@ -9,13 +9,11 @@
 #include <QNetworkCookie>
 #include <QTimer>
 #include <QUrl>
+#include <QUuid>
 #include <QVariant>
 #include <QWebChannel>
 #include <QWebEngineCookieStore>
 #include <QWebEngineScript>
-#if QT_VERSION >= QT_VERSION_CHECK(6, 8, 0)
-#include <QWebEngineClientHints>
-#endif
 
 namespace brisa {
 
@@ -28,20 +26,24 @@ bool dominioEhYouTubeCookie(const QString &dominioBruto) {
     return regras::hostEhYouTube(d);
 }
 
-QWebEngineScript criarScript(const QString &nome, const QString &codigo) {
+QWebEngineScript criarScript(const QString &nome,
+                             const QString &codigo,
+                             QWebEngineScript::ScriptWorldId mundo = QWebEngineScript::MainWorld,
+                             bool rodarEmSubFrames = false) {
     QWebEngineScript s;
     s.setName(nome);
     s.setSourceCode(codigo);
     s.setInjectionPoint(QWebEngineScript::DocumentCreation);
-    s.setRunsOnSubFrames(false);
-    s.setWorldId(QWebEngineScript::MainWorld);
+    s.setRunsOnSubFrames(rodarEmSubFrames);
+    s.setWorldId(mundo);
     return s;
 }
 
 } // namespace
 
 PerfilWeb::PerfilWeb(const QString &caminhoDados, const QString &caminhoCache, QObject *parent)
-    : QObject(parent) {
+    : QObject(parent)
+    , m_tokenPonte(QUuid::createUuid().toString(QUuid::WithoutBraces)) {
     // Garante vínculo direto com libQt6WebChannel antes do carregamento do QML,
     // mantendo :/qtwebchannel/qwebchannel.js registrado mesmo com --as-needed.
     (void)QWebChannel::staticMetaObject;
@@ -56,31 +58,15 @@ PerfilWeb::PerfilWeb(const QString &caminhoDados, const QString &caminhoCache, Q
     m_perfil->setHttpCacheType(QQuickWebEngineProfile::DiskHttpCache);
     m_perfil->setPersistentCookiesPolicy(QQuickWebEngineProfile::ForcePersistentCookies);
 
-    // Remove o token QtWebEngine/... do User-Agent (e dos Client Hints no Qt 6.8+)
-    // para que o login do Google reconheça o Chromium subjacente normalmente.
+    // Mantém o User-Agent e os Client Hints nativos do QtWebEngine sem adulteração:
+    // no Chromium 140+, remover o token QtWebEngine/ ou fingir outro navegador cria
+    // contradição com Sec-CH-UA ("Chromium") e faz o accounts.google.com recusar o
+    // login com /v3/signin/rejected (rrk=46). BRISA_USER_AGENT continua disponível
+    // como override explícito para diagnóstico.
     const QString uaEnv = qEnvironmentVariable("BRISA_USER_AGENT").trimmed();
     if (!uaEnv.isEmpty()) {
         m_perfil->setHttpUserAgent(uaEnv);
-    } else {
-        m_perfil->setHttpUserAgent(regras::limparUserAgent(m_perfil->httpUserAgent()));
     }
-
-#if QT_VERSION >= QT_VERSION_CHECK(6, 8, 0)
-    if (QWebEngineClientHints *hints = m_perfil->clientHints()) {
-        const QVariantMap original = hints->fullVersionList();
-        QVariantMap filtrada;
-        bool mudou = false;
-        for (auto it = original.cbegin(); it != original.cend(); ++it) {
-            if (it.key().contains(QStringLiteral("QtWebEngine"), Qt::CaseInsensitive)) {
-                mudou = true;
-                continue;
-            }
-            filtrada.insert(it.key(), it.value());
-        }
-        if (mudou)
-            hints->setFullVersionList(filtrada);
-    }
-#endif
 
     // Timer de carência (150 ms) para a carga assíncrona inicial de cookies do disco:
     // evita gravar PREF vazio antes de receber o PREF já salvo (tz, f6, etc.).
@@ -161,66 +147,94 @@ QString PerfilWeb::lerRecursoTexto(const QString &caminhoQrc) {
     return QString::fromUtf8(arquivo.readAll());
 }
 
-QString PerfilWeb::montarScriptPonte() {
-    // Emula window.webkit.messageHandlers.tela.postMessage sobre QWebChannel
-    // (preservando web/tela.js 100% intacto) e entrega o retorno assíncrono de
-    // window.telaNavegar() de volta ao C++.
+QString PerfilWeb::montarScriptPonteCanal(const QString &tokenPonte) {
+    // Roda apenas em ApplicationWorld e apenas em *.youtube.com para nunca expor
+    // window.qt ou QWebChannel a accounts.google.com nem a páginas externas.
     return QStringLiteral(
-        "(() => {\n"
-        "  if (window.__brisaPonteInstalada) return;\n"
-        "  window.__brisaPonteInstalada = true;\n"
-        "  const filaMsg = [];\n"
-        "  const filaNav = [];\n"
-        "  let canal = null;\n"
-        "  let ligando = false;\n"
-        "  const descarregar = () => {\n"
-        "    if (!canal) return;\n"
-        "    while (filaMsg.length) canal.enviar(filaMsg.shift());\n"
-        "    while (filaNav.length) {\n"
-        "      const item = filaNav.shift();\n"
-        "      canal.navegarPronto(item[0], item[1]);\n"
-        "    }\n"
-        "  };\n"
-        "  const iniciar = () => {\n"
-        "    if (canal || ligando) return;\n"
-        "    if (typeof QWebChannel === 'undefined' || !window.qt || !window.qt.webChannelTransport) return;\n"
-        "    ligando = true;\n"
-        "    try {\n"
-        "      new QWebChannel(window.qt.webChannelTransport, (ch) => {\n"
-        "        canal = ch && ch.objects ? ch.objects.brisaPonte : null;\n"
-        "        ligando = false;\n"
-        "        descarregar();\n"
-        "      });\n"
-        "    } catch (e) {\n"
-        "      ligando = false;\n"
-        "    }\n"
-        "  };\n"
-        "  if (!window.webkit || !window.webkit.messageHandlers || !window.webkit.messageHandlers.tela) {\n"
-        "    window.webkit = window.webkit || {};\n"
-        "    window.webkit.messageHandlers = window.webkit.messageHandlers || {};\n"
-        "    window.webkit.messageHandlers.tela = {\n"
-        "      postMessage(msg) {\n"
-        "        iniciar();\n"
-        "        if (canal) canal.enviar(msg); else filaMsg.push(msg);\n"
-        "      }\n"
-        "    };\n"
-        "  }\n"
-        "  window.__brisaNavegar = (caminho, reqId) => {\n"
-        "    const responder = (ok) => {\n"
-        "      iniciar();\n"
-        "      if (canal) canal.navegarPronto(reqId, !!ok); else filaNav.push([reqId, !!ok]);\n"
-        "    };\n"
-        "    try {\n"
-        "      if (typeof window.telaNavegar !== 'function') { responder(false); return; }\n"
-        "      Promise.resolve(window.telaNavegar(caminho)).then((ok) => responder(!!ok), () => responder(false));\n"
-        "    } catch (e) {\n"
-        "      responder(false);\n"
-        "    }\n"
-        "  };\n"
-        "  iniciar();\n"
-        "  document.addEventListener('DOMContentLoaded', iniciar, { once: true });\n"
-        "})();\n"
-    );
+               "if (/(^|\\.)youtube\\.com$/.test(location.hostname)) {\n"
+               "  (() => {\n"
+               "    if (window.__brisaCanalInstalado) return;\n"
+               "    window.__brisaCanalInstalado = true;\n"
+               "    const TOKEN = %1;\n"
+               "    const filaMsg = [];\n"
+               "    const filaNav = [];\n"
+               "    let canal = null;\n"
+               "    let ligando = false;\n"
+               "    const descarregar = () => {\n"
+               "      if (!canal) return;\n"
+               "      while (filaMsg.length) canal.enviar(filaMsg.shift());\n"
+               "      while (filaNav.length) {\n"
+               "        const item = filaNav.shift();\n"
+               "        canal.navegarPronto(item[0], item[1]);\n"
+               "      }\n"
+               "    };\n"
+               "    const iniciar = () => {\n"
+               "      if (canal || ligando) return;\n"
+               "      if (typeof QWebChannel === 'undefined' || !window.qt || !window.qt.webChannelTransport) return;\n"
+               "      ligando = true;\n"
+               "      try {\n"
+               "        new QWebChannel(window.qt.webChannelTransport, (ch) => {\n"
+               "          canal = ch && ch.objects ? ch.objects.brisaPonte : null;\n"
+               "          ligando = false;\n"
+               "          descarregar();\n"
+               "        });\n"
+               "      } catch (e) {\n"
+               "        ligando = false;\n"
+               "      }\n"
+               "    };\n"
+               "    window.addEventListener('message', (ev) => {\n"
+               "      if (ev.source !== window || !ev.data || ev.data.__brisa !== TOKEN) return;\n"
+               "      iniciar();\n"
+               "      if (ev.data.tipo === 'msg') {\n"
+               "        if (canal) canal.enviar(ev.data.msg); else filaMsg.push(ev.data.msg);\n"
+               "      } else if (ev.data.tipo === 'nav') {\n"
+               "        if (canal) canal.navegarPronto(ev.data.reqId, !!ev.data.ok); else filaNav.push([ev.data.reqId, !!ev.data.ok]);\n"
+               "      }\n"
+               "    });\n"
+               "    iniciar();\n"
+               "    document.addEventListener('DOMContentLoaded', iniciar, { once: true });\n"
+               "  })();\n"
+               "}\n")
+        .arg(textos::citarStringJs(tokenPonte));
+}
+
+QString PerfilWeb::montarScriptPonteMundo(const QString &tokenPonte) {
+    // Emula window.webkit.messageHandlers.tela.postMessage apenas em *.youtube.com
+    // (preservando web/tela.js 100% intacto) e encaminha via postMessage para o
+    // ApplicationWorld onde vive o QWebChannel.
+    return QStringLiteral(
+               "if (/(^|\\.)youtube\\.com$/.test(location.hostname)) {\n"
+               "  (() => {\n"
+               "    if (window.__brisaPonteInstalada) return;\n"
+               "    window.__brisaPonteInstalada = true;\n"
+               "    const TOKEN = %1;\n"
+               "    if (!window.webkit || !window.webkit.messageHandlers || !window.webkit.messageHandlers.tela) {\n"
+               "      window.webkit = window.webkit || {};\n"
+               "      window.webkit.messageHandlers = window.webkit.messageHandlers || {};\n"
+               "      window.webkit.messageHandlers.tela = {\n"
+               "        postMessage(msg) {\n"
+               "          try {\n"
+               "            window.postMessage({ __brisa: TOKEN, tipo: 'msg', msg: msg }, '*');\n"
+               "          } catch (e) {}\n"
+               "        }\n"
+               "      };\n"
+               "    }\n"
+               "    window.__brisaNavegar = (caminho, reqId) => {\n"
+               "      const responder = (ok) => {\n"
+               "        try {\n"
+               "          window.postMessage({ __brisa: TOKEN, tipo: 'nav', reqId: reqId, ok: !!ok }, '*');\n"
+               "        } catch (e) {}\n"
+               "      };\n"
+               "      try {\n"
+               "        if (typeof window.telaNavegar !== 'function') { responder(false); return; }\n"
+               "        Promise.resolve(window.telaNavegar(caminho)).then((ok) => responder(!!ok), () => responder(false));\n"
+               "      } catch (e) {\n"
+               "        responder(false);\n"
+               "      }\n"
+               "    };\n"
+               "  })();\n"
+               "}\n")
+        .arg(textos::citarStringJs(tokenPonte));
 }
 
 QString PerfilWeb::montarScriptTela(bool temaClaro, bool semRecomendacoes, textos::Idioma idioma) {
@@ -306,24 +320,51 @@ void PerfilWeb::atualizarScripts(bool temaClaro, bool semRecomendacoes, textos::
     }
 
     QList<QWebEngineScript> scripts;
-    scripts.reserve(4);
+    scripts.reserve(6);
+
+    // Define window.chrome.app em todos os frames (paridade com o renderer do Chrome,
+    // evitando recusa rrk=46 do accounts.google.com no QtWebEngine).
+    scripts.append(criarScript(
+        QStringLiteral("brisa-chrome-app"),
+        regras::scriptChromeApp(),
+        QWebEngineScript::MainWorld,
+        true));
 
     const QString qwcCodigo = lerRecursoTexto(QStringLiteral(":/qtwebchannel/qwebchannel.js"));
     if (!qwcCodigo.isEmpty()) {
-        scripts.append(criarScript(QStringLiteral("brisa-qwebchannel"), qwcCodigo));
+        const QString qwcGuardado = QStringLiteral(
+                                        "if (/(^|\\.)youtube\\.com$/.test(location.hostname)) {\n%1\n}\n")
+                                        .arg(qwcCodigo);
+        scripts.append(criarScript(
+            QStringLiteral("brisa-qwebchannel"),
+            qwcGuardado,
+            QWebEngineScript::ApplicationWorld));
     } else {
         QWebEngineScript qwc;
         qwc.setName(QStringLiteral("brisa-qwebchannel"));
         qwc.setSourceUrl(QUrl(QStringLiteral("qrc:/qtwebchannel/qwebchannel.js")));
         qwc.setInjectionPoint(QWebEngineScript::DocumentCreation);
         qwc.setRunsOnSubFrames(false);
-        qwc.setWorldId(QWebEngineScript::MainWorld);
+        qwc.setWorldId(QWebEngineScript::ApplicationWorld);
         scripts.append(qwc);
     }
 
-    scripts.append(criarScript(QStringLiteral("brisa-ponte"), montarScriptPonte()));
-    scripts.append(criarScript(QStringLiteral("brisa-tela"), montarScriptTela(temaClaro, semRecomendacoes, idioma)));
-    scripts.append(criarScript(QStringLiteral("brisa-musica"), montarScriptMusica()));
+    scripts.append(criarScript(
+        QStringLiteral("brisa-ponte-canal"),
+        montarScriptPonteCanal(m_tokenPonte),
+        QWebEngineScript::ApplicationWorld));
+    scripts.append(criarScript(
+        QStringLiteral("brisa-ponte-mundo"),
+        montarScriptPonteMundo(m_tokenPonte),
+        QWebEngineScript::MainWorld));
+    scripts.append(criarScript(
+        QStringLiteral("brisa-tela"),
+        montarScriptTela(temaClaro, semRecomendacoes, idioma),
+        QWebEngineScript::MainWorld));
+    scripts.append(criarScript(
+        QStringLiteral("brisa-musica"),
+        montarScriptMusica(),
+        QWebEngineScript::MainWorld));
 
     if (!QMetaObject::invokeMethod(colecao, "clear"))
         qWarning("Brisa: falha ao limpar userScripts do perfil WebEngine.");

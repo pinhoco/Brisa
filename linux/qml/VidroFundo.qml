@@ -113,7 +113,7 @@ Item {
         saturation: raiz.escuro ? 0.22 : 0.28
         maskEnabled: true
         maskSource: mascaraRecorte
-        maskThresholdMin: 0.0
+        maskThresholdMin: 0.5
         maskSpreadAtMin: 1.0
     }
 

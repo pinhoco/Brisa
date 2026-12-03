@@ -73,7 +73,7 @@ Item {
                          : (controlador.temaClaro ? "#f5f5f7" : "#0a0a0d")
         zoomFactor: controlador.zoom
         webChannel: canalAba
-        webChannelWorld: WebEngineScript.MainWorld
+        webChannelWorld: WebEngineScript.ApplicationWorld
         lifecycleState: WebEngineView.Active
 
         settings.playbackRequiresUserGesture: false

@@ -66,6 +66,7 @@ QStringList abasParaPreCarregar(const QString &modo, const QStringList &ocultas)
 
 QString caminhoRelativoDaUrl(const QUrl &url);
 QString limparUserAgent(const QString &uaOriginal);
+QString scriptChromeApp();
 bool ehAmbienteTiling(const QString &xdgCurrentDesktop,
                       const QString &hyprlandSig,
                       const QString &swaySock,

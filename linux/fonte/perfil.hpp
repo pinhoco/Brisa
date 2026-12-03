@@ -12,9 +12,10 @@
 namespace brisa {
 
 // Configura o QQuickWebEngineProfile persistente compartilhado por todas as abas:
-// caminhos XDG, User-Agent e Client Hints sem o token QtWebEngine, user scripts
-// (qwebchannel + shim webkit + web/estilo.css + web/tela.js + YouTube Music) e
-// sincronização do cookie PREF (hl=) do YouTube.
+// caminhos XDG, identidade nativa consistente do QtWebEngine para login Google
+// (sem spoofing conflitante com Sec-CH-UA), user scripts (window.chrome.app,
+// qwebchannel isolado em ApplicationWorld, shim webkit só em youtube.com,
+// web/estilo.css, web/tela.js e YouTube Music) e sincronização do cookie PREF (hl=).
 class PerfilWeb : public QObject {
     Q_OBJECT
 
@@ -31,7 +32,8 @@ public:
 
 private:
     static QString lerRecursoTexto(const QString &caminhoQrc);
-    static QString montarScriptPonte();
+    static QString montarScriptPonteCanal(const QString &tokenPonte);
+    static QString montarScriptPonteMundo(const QString &tokenPonte);
     static QString montarScriptTela(bool temaClaro, bool semRecomendacoes, textos::Idioma idioma);
     static QString montarScriptMusica();
     static QString regiaoSistemaAtual();
@@ -40,6 +42,7 @@ private:
     void concluirCallbackCookie();
 
     QQuickWebEngineProfile *m_perfil = nullptr;
+    QString m_tokenPonte;
     QString m_valorPrefAtual;
     QString m_idiomaCookieAlvo = QStringLiteral("auto");
     bool m_cookiesIniciaisProntos = false;
