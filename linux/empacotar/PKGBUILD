@@ -1,0 +1,41 @@
+# Maintainer: Pinho <https://github.com/pinhoco/Brisa>
+pkgname=brisa
+pkgver=1.2.1
+pkgrel=1
+pkgdesc="A calm, minimal native YouTube client focused on your subscriptions"
+arch=('x86_64' 'aarch64')
+url="https://github.com/pinhoco/Brisa"
+license=('MIT')
+depends=(
+  'hicolor-icon-theme'
+  'qt6-base'
+  'qt6-declarative'
+  'qt6-svg'
+  'qt6-wayland'
+  'qt6-webchannel'
+  'qt6-webengine'
+)
+makedepends=(
+  'cmake'
+  'ninja'
+)
+source=("${pkgname}-${pkgver}.tar.gz::${url}/archive/refs/tags/v${pkgver}.tar.gz")
+# Atualize com `updpkgsums` ao publicar a tag da versão no GitHub.
+sha256sums=('SKIP')
+
+build() {
+  cmake -S "Brisa-${pkgver}/linux" -B build -G Ninja \
+    -DCMAKE_BUILD_TYPE=None \
+    -DCMAKE_INSTALL_PREFIX=/usr \
+    -Wno-dev
+  cmake --build build
+}
+
+check() {
+  ctest --test-dir build --output-on-failure
+}
+
+package() {
+  DESTDIR="${pkgdir}" cmake --install build
+  install -Dm644 "Brisa-${pkgver}/LICENSE" "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE"
+}

@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>app.brisa.Brisa</id>
+  <launchable type="desktop-id">app.brisa.Brisa.desktop</launchable>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+
+  <name>Brisa</name>
+  <developer id="io.github.pinhoco">
+    <name>Pinho</name>
+  </developer>
+
+  <summary>A calm way to watch YouTube</summary>
+  <summary xml:lang="pt">Um jeito calmo de assistir YouTube</summary>
+  <summary xml:lang="es">Una forma tranquila de ver YouTube</summary>
+
+  <description>
+    <p>
+      Brisa is a calm, minimal desktop client for watching YouTube and listening to
+      YouTube Music, focused on the channels you subscribed to.
+    </p>
+    <p xml:lang="pt">
+      O Brisa é um app nativo e silencioso pra assistir YouTube e ouvir YouTube Music,
+      focado nos conteúdos dos canais que você se inscreveu pra acompanhar.
+    </p>
+    <p xml:lang="es">
+      Brisa es una aplicación de escritorio tranquila y minimalista para ver YouTube y
+      escuchar YouTube Music, enfocada en los canales a los que te suscribiste.
+    </p>
+    <ul>
+      <li>Opens directly on your chronological Subscriptions feed without Shorts</li>
+      <li xml:lang="pt">Abre direto nas suas Inscrições em ordem cronológica e sem Shorts</li>
+      <li xml:lang="es">Abre directamente en tus Suscripciones en orden cronológico y sin Shorts</li>
+      <li>Top bar tabs for Subscriptions, Watch Later, Home, History, Playlists, Channels, and YouTube Music</li>
+      <li xml:lang="pt">Abas na barra de cima: Inscrições, Assistir mais tarde, Indicações, Histórico, Playlists, Canais e Música</li>
+      <li xml:lang="es">Pestañas en la barra superior: Suscripciones, Ver más tarde, Inicio, Historial, Listas, Canales y Música</li>
+      <li>YouTube Music keeps playing in the background while you browse other tabs</li>
+      <li xml:lang="pt">O YouTube Music continua tocando em segundo plano enquanto você navega nas outras abas</li>
+      <li xml:lang="es">YouTube Music sigue sonando en segundo plano mientras navegas por otras pestañas</li>
+      <li>Clean edge-to-edge video player, optional recommendations toggle, and distraction-free cinema mode</li>
+      <li xml:lang="pt">Player de borda a borda, opção de desligar recomendações e modo cinema sem distrações</li>
+      <li xml:lang="es">Reproductor de borde a borde, opción para ocultar recomendaciones y modo cine sin distracciones</li>
+      <li>Light and dark themes, interface zoom, optional tab preloading, and Portuguese, English, and Spanish interface</li>
+      <li xml:lang="pt">Tema claro e escuro, zoom da interface, pré-carregamento opcional e suporte a português, inglês e espanhol</li>
+      <li xml:lang="es">Tema claro y oscuro, zoom de interfaz, precarga opcional e interfaz en portugués, inglés y español</li>
+      <li>Your Google account stays strictly local on your machine; Brisa collects nothing</li>
+      <li xml:lang="pt">Seu login do Google fica salvo só no seu computador; o Brisa não coleta dado nenhum</li>
+      <li xml:lang="es">Tu cuenta de Google se guarda solo en tu equipo; Brisa no recopila ningún dato</li>
+    </ul>
+  </description>
+
+  <url type="homepage">https://github.com/pinhoco/Brisa</url>
+  <url type="bugtracker">https://github.com/pinhoco/Brisa/issues</url>
+  <url type="vcs-browser">https://github.com/pinhoco/Brisa</url>
+
+  <supports>
+    <control>pointing</control>
+    <control>keyboard</control>
+  </supports>
+
+  <content_rating type="oars-1.1" />
+
+  <releases>
+    <release version="1.2.1" date="2026-12-03">
+      <description>
+        <p>Native Linux port with Qt 6 Quick and Qt WebEngine alongside v1.2.1 robustness fixes.</p>
+        <p xml:lang="pt">Versão nativa para Linux com Qt 6 Quick e Qt WebEngine junto às correções de robustez da 1.2.1.</p>
+        <p xml:lang="es">Versión nativa para Linux con Qt 6 Quick y Qt WebEngine junto con las correcciones de robustez de 1.2.1.</p>
+      </description>
+    </release>
+  </releases>
+</component>

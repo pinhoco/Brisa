@@ -1,6 +1,8 @@
 # o que o montar.sh gera
 dist/
 *.app
+linux/build/
+linux/dist/
 
 # do macOS
 .DS_Store
